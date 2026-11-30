@@ -2,6 +2,32 @@
 
 Notes on what I actually worked on, in the order I did it. New entries go on top.
 
+## 2026-11-30
+
+Added `scripts/rational.js` - exact fractions on BigInt, with repeating
+decimals, continued fractions, `limitDenominator` and a small exact
+calculator CLI. The itch was `0.1 + 0.2`; the interesting part was the number
+theory around it.
+
+Things I want to remember:
+
+- BigInt `/` truncates toward zero, so `floor` of a negative fraction needs its
+  own floor division. `ceil` is then `-floor(-x)`. I test both sides of zero.
+- Normalise in the constructor (lowest terms, sign on the numerator) and
+  everything downstream - comparison, printing, equality - gets simpler.
+- Repeating decimals: do long division and remember the position at which each
+  remainder first appeared. The first repeat of a remainder is exactly where
+  the cycle starts. I check it by rebuilding the value from the printed digits.
+- `Rational.fromNumber(0.1)` is the exact double, not 1/10. Parsing the string
+  "0.1" is how you get one tenth; the docs say so.
+- Unary minus has to bind looser than `^`: `-2^2` is `-4`. My first parser had
+  it the other way round and gave 4; I caught it by trying it before writing
+  the tests.
+- `limitDenominator` is checked against a brute-force search over every
+  denominator, which is the only way I trust the semiconvergent step.
+- Small fix after the tests: `toDecimal(0)` printed four dots. It now always
+  computes at least one digit.
+
 ## 2026-11-27
 
 Added `scripts/jsonpatch.js` - JSON Pointer and JSON Patch, plus a `diff` that
