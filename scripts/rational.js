@@ -202,6 +202,7 @@ class Rational {
   // Decimal expansion with a repeating block in parentheses, e.g. 1/6 -> "0.1(6)".
   // If more than maxDigits digits are needed, the result is cut and ends with "...".
   toDecimal(maxDigits = 30) {
+    maxDigits = Math.max(1, maxDigits);
     const neg = this.num < 0n;
     let rem = babs(this.num);
     const den = this.den;
