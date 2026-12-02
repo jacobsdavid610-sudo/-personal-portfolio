@@ -2,6 +2,174 @@
 
 Notes on what I actually worked on, in the order I did it. New entries go on top.
 
+## 2026-12-02
+
+Added `scripts/diff3.js` - a three-way line merge in the style of
+`git merge-file`: keep every change that doesn't collide, wrap the ones that do
+in conflict markers.
+
+Things I want to remember:
+
+- The whole algorithm is: find base lines that both sides kept (the anchors),
+  then for each stretch between anchors, if one side is unchanged take the
+  other, if both match take either, otherwise it is a conflict.
+- Edits on neighbouring lines conflict because no untouched line separates
+  them, so they fall in the same stretch. Git agrees; I checked with a real
+  `git merge-file` rather than trusting my memory.
+- Keep each line's terminator when splitting. It makes CRLF and a missing final
+  newline come out right without any special cases, and a conflict on a last
+  line with no newline needs one added so the markers start a line.
+- The interop test against git failed at first, and not because of a bug: git's
+  default "zealous" mode folds conflicts that are only a few lines apart into
+  one hunk. I space the test's regions apart and wrote the difference into the
+  docs instead of copying git's behaviour.
+- Exit codes: 0 clean, 1 conflicts, 2 error. Git exits with the conflict count.
+- One test I wrote was vacuous (it asserted `length >= 0`); I replaced it with
+  "the merge never invents a line", which can actually fail.
+
+## 2026-11-30
+
+Added `scripts/rational.js` - exact fractions on BigInt, with repeating
+decimals, continued fractions, `limitDenominator` and a small exact
+calculator CLI. The itch was `0.1 + 0.2`; the interesting part was the number
+theory around it.
+
+Things I want to remember:
+
+- BigInt `/` truncates toward zero, so `floor` of a negative fraction needs its
+  own floor division. `ceil` is then `-floor(-x)`. I test both sides of zero.
+- Normalise in the constructor (lowest terms, sign on the numerator) and
+  everything downstream - comparison, printing, equality - gets simpler.
+- Repeating decimals: do long division and remember the position at which each
+  remainder first appeared. The first repeat of a remainder is exactly where
+  the cycle starts. I check it by rebuilding the value from the printed digits.
+- `Rational.fromNumber(0.1)` is the exact double, not 1/10. Parsing the string
+  "0.1" is how you get one tenth; the docs say so.
+- Unary minus has to bind looser than `^`: `-2^2` is `-4`. My first parser had
+  it the other way round and gave 4; I caught it by trying it before writing
+  the tests.
+- `limitDenominator` is checked against a brute-force search over every
+  denominator, which is the only way I trust the semiconvergent step.
+- Small fix after the tests: `toDecimal(0)` printed four dots. It now always
+  computes at least one digit.
+
+## 2026-11-27
+
+Added `scripts/jsonpatch.js` - JSON Pointer and JSON Patch, plus a `diff` that
+builds a patch from two documents. I wanted the exact RFC behaviour in
+something short, and a diff so the two halves can check each other.
+
+Things I want to remember:
+
+- Pointer escapes decode `~1` first and `~0` second, so `~01` is the literal
+  text `~1`. Doing it the other way round turns it into `/`.
+- Array indices are strict: no leading zeros, no `-1`, and `-` only when
+  adding. An index past the end is an error instead of being quietly clamped.
+- `move` removes before it adds, so moving index 0 to index 2 of `[1,2,3,4]`
+  gives `[2,3,1,4]`. Moving a value into its own child has to be refused.
+- Lookups only see own properties, otherwise `/constructor` finds a function.
+  Writes go through `Object.defineProperty` so a `__proto__` key is data.
+- `apply` works on a clone and throws on the first failure, so a patch is
+  all-or-nothing. The error says which operation failed.
+- The fuzz is the check I trust: 2,000 random pairs, and `apply(a, diff(a, b))`
+  must equal `b` with `a` untouched. Remove array tails from the end first or
+  the later indices point at the wrong elements.
+
+## 2026-11-26
+
+Added `scripts/mdhtml.js` - a Markdown-to-HTML converter for the subset that
+notes and READMEs actually use. The point was to make it small enough that
+"can the output ever contain a live tag?" has a short, testable answer.
+
+Things I want to remember:
+
+- Escape everything and allow nothing: all text goes through one escape
+  function, and the only tags in the output are ones the converter writes.
+- Link targets get a scheme allow-list (relative, http, https, mailto, ftp,
+  tel). Strip whitespace and control characters before checking, because
+  browsers ignore them inside a scheme, so `java<TAB>script:` still runs.
+- The word after a code fence ends up in a `class` attribute, so it is cut
+  down to word characters; otherwise it can carry a quote out of the attribute.
+- Parse inline in one left-to-right pass and recognise code spans and escapes
+  first, so a `**` inside backticks never opens emphasis. Underscores only
+  count at word edges, which keeps `snake_case_name` plain.
+- Real bug from the tests: image alt text was escaped twice (`&amp;quot;`).
+  The label is already escaped when I strip its tags, so it only needs doing
+  once.
+- The fuzz test is the one I trust most: 1,500 random strings of Markdown
+  punctuation, and every tag in the output must be on the converter's own list.
+  I wrote the loose-list expectations wrong first; it was the tests, not the
+  code.
+
+## 2026-11-25
+
+Added `scripts/tarlite.js` - a small tar writer and reader, with an extractor
+that refuses names that could escape the target directory. tar is what
+everything else gets wrapped in, and "unpack an archive someone else made" is
+exactly where path traversal bugs live.
+
+Things I want to remember:
+
+- The header checksum includes itself: sum the block with the checksum field
+  counted as eight spaces, then write it as six octal digits, a NUL and a space.
+  Some old tars summed signed bytes, so the reader accepts both.
+- Name limits are in bytes, not characters. A 51-character name of `é` is 102
+  bytes and doesn't fit in the 100-byte field.
+- Long names come three ways: ustar's prefix field (written by tarlite), GNU
+  `L` entries and pax `path` records. The pax size and path apply to the next
+  entry only; I first wrote the size handling against the wrong header and had
+  to move it.
+- Validate every name before writing the first file, so a bad archive leaves
+  nothing behind, and never create links: that closes the symlink-then-write
+  trick.
+- Interop is the test that matters most. Running GNU tar on tarlite's output
+  and tarlite on GNU tar's four formats found one problem, and it was in the
+  test: Windows paths like `C:\...` after `-C` are read by GNU tar as a remote
+  host.
+
+## 2026-11-24
+
+Added `scripts/msgpack.js` - a MessagePack encoder and strict decoder, with
+64-bit integers as `BigInt`, the timestamp extension, and a CLI that goes
+between JSON and hex. The spec fits on a page, and every format byte is really
+a question about where one size ends and the next begins.
+
+Things I want to remember:
+
+- Always pick the smallest form, so the same value has one encoding. The tests
+  sit on each boundary: 127/128, 255/256, 31/32 characters, 15/16 items.
+- Only safe integers go out as ints. `2**53` is a float64 on purpose, and `-0`
+  stays a float, otherwise it quietly becomes `0`.
+- Check a declared length against the bytes left before allocating or looping;
+  `dbffffffff` claims a 4 GB string and must fail as truncated, not try.
+- Put a nesting limit on both directions. A long run of `0x91` is a one-byte
+  array inside a one-byte array, and it blows the stack.
+- Build decoded objects with `defineProperty`: a `__proto__` key assigned
+  normally changes the prototype.
+- Two of my own tests were wrong first, not the code: a vector one byte short
+  and a "safe integer" I had mislabelled as a BigInt. Worth reading a failing
+  test before touching the code.
+
+## 2026-11-23
+
+Added `scripts/semverrange.js` - npm-style semver ranges (caret, tilde,
+x-ranges, hyphen ranges, `||`) with a `satisfies`, `maxSatisfying` and a
+`--normalize` flag that shows what a shorthand expands to. `semver.py` already
+compares versions; this is the half that dependency files actually use.
+
+Things I want to remember:
+
+- Expand every shorthand into plain `>=`, `<`, `=` comparators and there is
+  only one matcher to get right. Caret is the fiddly one: the leftmost non-zero
+  part is frozen, so `^0.2.3` stops at `0.3.0` and `^0.0.3` at `0.0.4`.
+- Generated upper bounds need to be `<2.0.0-0`, not `<2.0.0`. `2.0.0-alpha`
+  sorts below `2.0.0`, so the plain form would let a prerelease of the next
+  major into `^1.2.3`.
+- The prerelease rule is per `||` branch: a prerelease version only matches a
+  set that itself names a prerelease of the same major.minor.patch.
+- `>1.2` is `>=1.3.0`, not `>1.2.0`; no version in 1.2.x is greater than
+  "1.2". Easy to get wrong, so it has its own test.
+
 ## 2026-11-20
 
 Added `scripts/sexpr.js` - an S-expression reader and printer, with errors that
