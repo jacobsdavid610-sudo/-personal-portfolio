@@ -2,6 +2,31 @@
 
 Notes on what I actually worked on, in the order I did it. New entries go on top.
 
+## 2026-12-02
+
+Added `scripts/diff3.js` - a three-way line merge in the style of
+`git merge-file`: keep every change that doesn't collide, wrap the ones that do
+in conflict markers.
+
+Things I want to remember:
+
+- The whole algorithm is: find base lines that both sides kept (the anchors),
+  then for each stretch between anchors, if one side is unchanged take the
+  other, if both match take either, otherwise it is a conflict.
+- Edits on neighbouring lines conflict because no untouched line separates
+  them, so they fall in the same stretch. Git agrees; I checked with a real
+  `git merge-file` rather than trusting my memory.
+- Keep each line's terminator when splitting. It makes CRLF and a missing final
+  newline come out right without any special cases, and a conflict on a last
+  line with no newline needs one added so the markers start a line.
+- The interop test against git failed at first, and not because of a bug: git's
+  default "zealous" mode folds conflicts that are only a few lines apart into
+  one hunk. I space the test's regions apart and wrote the difference into the
+  docs instead of copying git's behaviour.
+- Exit codes: 0 clean, 1 conflicts, 2 error. Git exits with the conflict count.
+- One test I wrote was vacuous (it asserted `length >= 0`); I replaced it with
+  "the merge never invents a line", which can actually fail.
+
 ## 2026-11-30
 
 Added `scripts/rational.js` - exact fractions on BigInt, with repeating
