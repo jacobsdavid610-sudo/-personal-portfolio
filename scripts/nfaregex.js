@@ -30,7 +30,19 @@ const MAX_STATES = 20000;
 const CLASS_ESCAPES = {
   d: [["0", "9"]],
   w: [["a", "z"], ["A", "Z"], ["0", "9"], ["_", "_"]],
-  s: [[" ", " "], ["\t", "\r"], [" ", " "], ["﻿", "﻿"], [" ", " "]],
+  // The same set JavaScript's \s uses.
+  s: [
+    ["\t", "\r"],
+    [" ", " "],
+    [" ", " "],
+    [" ", " "],
+    [" ", " "],
+    [" ", " "],
+    [" ", " "],
+    [" ", " "],
+    ["　", "　"],
+    ["﻿", "﻿"],
+  ],
 };
 const SIMPLE_ESCAPES = { n: "\n", t: "\t", r: "\r", f: "\f", v: "\v", 0: "\0" };
 
@@ -186,33 +198,39 @@ function inRanges(ranges, cp) {
   return ranges.some(([lo, hi]) => cp >= lo.codePointAt(0) && cp <= hi.codePointAt(0));
 }
 
+// Single-code-point case variants of a code point. Never maps a non-ASCII
+// character to an ASCII one (so the Kelvin sign doesn't match /k/i), which is
+// what JavaScript's canonicalisation rules say.
+function caseVariants(cp) {
+  const ch = String.fromCodePoint(cp);
+  const out = [];
+  for (const alt of [ch.toLowerCase(), ch.toUpperCase()]) {
+    if (alt === ch || Array.from(alt).length !== 1) continue;
+    const acp = alt.codePointAt(0);
+    if (cp >= 128 && acp < 128) continue;
+    out.push(acp);
+  }
+  return out;
+}
+
 function makeMatcher(node, ignoreCase) {
-  const base = (cp) => {
+  // Does the (un-negated) pattern node accept this code point?
+  const positive = (cp) => {
     switch (node.type) {
       case "char":
         return cp === node.ch.codePointAt(0);
       case "any":
         return cp !== 10 && cp !== 13 && cp !== 0x2028 && cp !== 0x2029;
-      default: {
-        // set
-        const hit =
-          inRanges(node.ranges, cp) ||
-          node.sets.some((s) => inRanges(s.ranges, cp) !== s.negated);
-        return hit !== node.negated;
-      }
+      default:
+        return inRanges(node.ranges, cp) || node.sets.some((s) => inRanges(s.ranges, cp) !== s.negated);
     }
   };
-  if (!ignoreCase || node.type === "any") return base;
+  const fold = ignoreCase && node.type !== "any";
   return (cp) => {
-    if (base(cp)) return true;
-    const ch = String.fromCodePoint(cp);
-    const lo = ch.toLowerCase();
-    const up = ch.toUpperCase();
-    // Only single-code-point case mappings, like JS without the u/v flag semantics for special folds.
-    for (const alt of [lo, up]) {
-      if (alt !== ch && Array.from(alt).length === 1 && base(alt.codePointAt(0))) return true;
-    }
-    return false;
+    // Fold case before negating: [^a] under /i must reject "A" too.
+    let hit = positive(cp);
+    if (!hit && fold) hit = caseVariants(cp).some(positive);
+    return node.type === "set" && node.negated ? !hit : hit;
   };
 }
 
