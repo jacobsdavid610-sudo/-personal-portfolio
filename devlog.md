@@ -2,6 +2,33 @@
 
 Notes on what I actually worked on, in the order I did it. New entries go on top.
 
+## 2026-12-03
+
+Added `scripts/nfaregex.js` - a small regex engine that runs a Thompson NFA, so
+matching is O(text * pattern) and patterns like `(a*)*b` can't blow up. The
+built-in `RegExp` is the reference it is tested against.
+
+Things I want to remember:
+
+- Compile with a "what comes next" continuation: concatenation builds from the
+  back, alternation is a split, `*` is a split that loops, and `{m,n}` is m
+  copies plus n-m nested optional ones. A state cap stops `{1000}` nested in
+  `{1000}` from eating memory.
+- Anchors are checked while following free moves, per position. That is also
+  why `^` in the middle of a pattern can simply never match.
+- The random comparison with `RegExp` found two real bugs the hand-written cases
+  missed. My `\s` was a short list, not JavaScript's set (the all-BMP check
+  caught that). And under ignore-case, `[^a]` accepted `A`: you have to fold
+  case first and negate afterwards.
+- Even then a rule I'd forgotten: JavaScript never folds a non-ASCII character
+  to ASCII, so the Kelvin sign does not match `/k/i`.
+- My first expectations for the pathological patterns were wrong: `(a+)+$`
+  against "aaa...!" is false, because the text ends in `!`. The engine was
+  right and my test was backwards.
+- `find` is leftmost-longest, not leftmost-first like JavaScript, so `a|ab` on
+  "ab" gives 2 here and 1 there. The test compares match positions, and checks
+  the length is never shorter than the built-in's.
+
 ## 2026-12-02
 
 Added `scripts/diff3.js` - a three-way line merge in the style of
