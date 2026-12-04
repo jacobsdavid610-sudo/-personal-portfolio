@@ -2,6 +2,30 @@
 
 Notes on what I actually worked on, in the order I did it. New entries go on top.
 
+## 2026-12-04
+
+Added `scripts/jsonparse.js` - a strict JSON parser that reports line, column and
+offset for every error, with optional comments and trailing commas. `JSON.parse`
+is the reference it is tested against.
+
+Things I want to remember:
+
+- Track only an offset while parsing and work out line and column when an error
+  is raised. Good messages then cost nothing on valid input.
+- One sticky regex matches the number, and what follows it decides the message:
+  `01` is "leading zeros", `1.` is "expected a digit after the decimal point".
+  Same trick rejects `0x10` and `1_000` without special cases.
+- The fuzz test mutates valid documents (insert, delete, replace a character)
+  and requires the parser to accept or reject exactly what `JSON.parse` does.
+  It agreed on all 30,000, which was a nice surprise; I expected to find a gap
+  around ` ` or lone surrogates.
+- The only mistake the tests found was mine: I had counted an offset by hand
+  and got 20 instead of 19.
+- A depth limit matters more than it looks. `[` repeated 200,000 times would
+  blow the stack in a recursive parser; now it is a normal error.
+- `obj["__proto__"] = x` changes the prototype, so keys are set with
+  `defineProperty`. The test checks nothing leaks onto `{}`.
+
 ## 2026-12-03
 
 Added `scripts/nfaregex.js` - a small regex engine that runs a Thompson NFA, so
