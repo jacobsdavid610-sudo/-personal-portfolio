@@ -2,6 +2,37 @@
 
 Notes on what I actually worked on, in the order I did it. New entries go on top.
 
+## 2026-12-06
+
+Added `scripts/inflate.js` - a DEFLATE decoder with zlib and gzip wrappers,
+checked against Node's own `zlib` at every level and strategy. It was worth
+doing just to see how little a Huffman block actually transmits.
+
+Things I want to remember:
+
+- A block only sends code *lengths*. Codes of the same length are numbered in
+  symbol order and shorter codes come first, so a table is rebuilt from a count
+  per length. That one fact is most of the format.
+- The dynamic block header is compressed with its own Huffman table (symbols
+  16, 17, 18 are run lengths). Easy to get wrong: "repeat the previous length"
+  with nothing before it, and repeats that run past the declared total.
+- Matches can overlap their own output (distance 1, length 258), so the copy
+  has to go byte by byte. A block copy would be quietly wrong.
+- Every truncation of a valid stream must fail, and a flipped bit must either
+  fail or give exactly what `zlib` gives. gzip additionally must never return
+  wrong data, which is what the CRC is for. That test found nothing, which is
+  reassuring but not proof; I corrupted one entry of the distance-base table
+  and seven tests failed.
+- The one failure today was my test: to set the zlib FDICT bit I bumped the
+  check byte in a loop, and the increment carried into the very bit I had just
+  set. Compute the check bits, don't search for them.
+- `maxOutput` matters: 100 MB of zeros gzips to about 100 KB. The limit is
+  shared across gzip members, otherwise concatenating members would bypass it.
+- Writing to a pipe with `fs.writeSync` can write part of the buffer or throw
+  EAGAIN, so the CLI loops. The 2 MB CLI test is there for that.
+- About 6x slower than native zlib (52 ms vs 8 ms on 870 KB). Expected, and not
+  the point.
+
 ## 2026-12-04
 
 Added `scripts/jsonparse.js` - a strict JSON parser that reports line, column and
