@@ -2,6 +2,36 @@
 
 Notes on what I actually worked on, in the order I did it. New entries go on top.
 
+## 2026-12-07
+
+Added `scripts/ipv6.js` - IPv6 parsing, RFC 5952 formatting and prefix
+arithmetic on `BigInt`. Node gave me two references to test against:
+`net.isIPv6` for what is valid and the URL parser's serialiser for the
+canonical form.
+
+Things I want to remember:
+
+- The validity fuzz (40,000 strings glued together from `::`, hex groups, dotted
+  quads, zones and junk) found a real bug in about a second: I accepted
+  `1.2.3.4::`. My side-parser allowed a dotted tail at the end of either half
+  of a `::` address, but it can only close the whole address. The hand-written
+  bad-input list had `1.2.3.4::` in it, so I had *thought* of it and still
+  shipped the bug, which says something about how little a list of cases covers.
+- Canonical form: longest run of two or more zero groups, first on a tie, never
+  a single zero group. The URL serialiser agrees on 5,000 random addresses, so
+  that is the rule. Printing `::ffff:1.2.3.4` with dots is not canonical; it is
+  an opt-in `"mixed"` style.
+- Random 16-bit groups almost never contain zeros, so the generator mixes dense
+  groups, zeros, tiny values and `ffff`. Otherwise the interesting compression
+  cases never come up.
+- Making the longest-run search pick the *last* of equal runs (`>=` for `>`)
+  breaks two tests. Worth knowing that the tie rule is actually checked.
+- A frozen object does not throw on assignment in sloppy mode, which is what
+  Node's test files are. My first test expected a `TypeError`; it now checks the
+  value did not change.
+- `/32` into `/64` is four billion subnets, so `subnets()` has a limit and throws
+  instead of building a list until memory runs out.
+
 ## 2026-12-06
 
 Added `scripts/inflate.js` - a DEFLATE decoder with zlib and gzip wrappers,
