@@ -50,7 +50,7 @@ function parseGroups(text) {
   }
   const dbl = text.indexOf("::");
   if (dbl !== text.lastIndexOf("::") || text.includes(":::")) throw new Ipv6Error("more than one :: in the address");
-  const parseSide = (side, start) => {
+  const parseSide = (side, start, allowV4) => {
     if (side === "") return [];
     const out = [];
     const pieces = side.split(":");
@@ -58,7 +58,7 @@ function parseGroups(text) {
     for (let i = 0; i < pieces.length; i++) {
       const p = pieces[i];
       if (p.includes(".")) {
-        if (i !== pieces.length - 1) throw new Ipv6Error(`IPv4 part must come last, at position ${pos}`);
+        if (!allowV4 || i !== pieces.length - 1) throw new Ipv6Error(`IPv4 part must come last, at position ${pos}`);
         const v4 = parseV4(p, pos);
         out.push(v4 >>> 16, v4 & 0xffff);
       } else {
@@ -73,11 +73,11 @@ function parseGroups(text) {
   };
   let groups;
   if (dbl < 0) {
-    groups = parseSide(text, 0);
+    groups = parseSide(text, 0, true);
     if (groups.length !== 8) throw new Ipv6Error(`expected 8 groups, found ${groups.length}`);
   } else {
-    const head = parseSide(text.slice(0, dbl), 0);
-    const tail = parseSide(text.slice(dbl + 2), dbl + 2);
+    const head = parseSide(text.slice(0, dbl), 0, false);
+    const tail = parseSide(text.slice(dbl + 2), dbl + 2, true);
     const missing = 8 - head.length - tail.length;
     if (missing < 1) throw new Ipv6Error(":: must stand for at least one group of zeros");
     groups = [...head, ...new Array(missing).fill(0), ...tail];
