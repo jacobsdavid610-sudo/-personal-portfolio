@@ -2,6 +2,31 @@
 
 Notes on what I actually worked on, in the order I did it. New entries go on top.
 
+## 2026-12-08
+
+Added `scripts/hashfn.js` - MD5, SHA-1, SHA-384 and SHA-512 from the specs, with
+HMAC and PBKDF2 on top. Node's `crypto` is the reference for everything.
+
+Things I want to remember:
+
+- I did not paste any round constants. MD5's table is `floor(abs(sin(i+1)) * 2^32)`
+  and the SHA-2 ones are the fractional bits of square and cube roots of primes,
+  which I get from an exact integer root on BigInt. If the constants were wrong,
+  every digest would be wrong, and the all-lengths test would have said so.
+- The padding is the only fiddly part: `0x80`, zeros, then the bit length, with
+  MD5 little-endian and the rest big-endian. Testing every message length from
+  0 to 300 hits every case, including the one where the length field no longer
+  fits in the last block.
+- One test failed on the first run, and it was my test, not the code: I had typed
+  the SHA-512 digest of the quick-brown-fox sentence from memory and got it
+  wrong. Node and my code agreed with each other and with the value in the
+  FIPS-style references, so I fixed the constant. Vectors from memory are worth
+  checking against a second implementation before trusting them.
+- Speed is what you would expect: MD5 about 18 MB/s, SHA-512 about 0.2 MB/s,
+  because 64-bit words mean BigInt in JavaScript. Fine for learning.
+- Mutation checks: one changed rotation amount in SHA-512 fails 8 tests, a broken
+  block flush fails 11.
+
 ## 2026-12-07
 
 Added `scripts/ipv6.js` - IPv6 parsing, RFC 5952 formatting and prefix
