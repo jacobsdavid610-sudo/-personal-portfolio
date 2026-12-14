@@ -2,6 +2,24 @@
 
 Notes on what I actually worked on, in the order I did it. New entries go on top.
 
+## 2026-12-14
+
+Added `scripts/deflate.js` - a DEFLATE compressor with zlib and gzip wrappers,
+to go with the decoder in `inflate.js`. Node's `zlib` decodes everything it
+writes.
+
+Things I want to remember:
+
+- A mutation that widened the 32 KB window by one byte passed the whole suite,
+  even though there was a window-edge test. The filler between the two copies
+  was noise, so the block came out stored and the illegal distance was thrown
+  away. Zeros as filler fixed the test.
+- Package-merge is short once you see it: pair up the cheapest items, merge the
+  pairs back in with the leaves, repeat, and count how often each symbol shows
+  up in the cheapest 2n-2.
+- Choosing stored, fixed or dynamic per block by actual bit cost is simple and
+  means I never have to guess whether data is compressible.
+
 ## 2026-12-08
 
 Added `scripts/hashfn.js` - MD5, SHA-1, SHA-384 and SHA-512 from the specs, with
