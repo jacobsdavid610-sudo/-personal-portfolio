@@ -2,6 +2,25 @@
 
 Notes on what I actually worked on, in the order I did it. New entries go on top.
 
+## 2026-12-15
+
+Added `scripts/ziparchive.js` - a ZIP reader and writer on top of my own
+`inflate.js` and `deflate.js`. Python's `zipfile` is the reference in both
+directions.
+
+Things I want to remember:
+
+- The directory is at the end of the file, so reading starts by scanning
+  backwards for the end record. Requiring its comment length to reach exactly
+  the end of the file stops a fake signature inside a comment from winning.
+- I put two guards against zip-slip in (check the name, then check the resolved
+  path). Disabling either one alone failed no test, which is the point of
+  having two, but it meant the mutation check had to turn both off.
+- The inflate output cap and the "no overwrite" flag are not proven by any
+  mutation I ran; I wrote that down in the doc instead of claiming them.
+- The first full run of the tests passed on the first try. That made me run
+  the mutations before trusting it.
+
 ## 2026-12-14
 
 Added `scripts/deflate.js` - a DEFLATE compressor with zlib and gzip wrappers,
