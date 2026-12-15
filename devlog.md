@@ -2,6 +2,180 @@
 
 Notes on what I actually worked on, in the order I did it. New entries go on top.
 
+## 2026-12-15
+
+Added `scripts/ziparchive.js` - a ZIP reader and writer on top of my own
+`inflate.js` and `deflate.js`. Python's `zipfile` is the reference in both
+directions.
+
+Things I want to remember:
+
+- The directory is at the end of the file, so reading starts by scanning
+  backwards for the end record. Requiring its comment length to reach exactly
+  the end of the file stops a fake signature inside a comment from winning.
+- I put two guards against zip-slip in (check the name, then check the resolved
+  path). Disabling either one alone failed no test, which is the point of
+  having two, but it meant the mutation check had to turn both off.
+- The inflate output cap and the "no overwrite" flag are not proven by any
+  mutation I ran; I wrote that down in the doc instead of claiming them.
+- The first full run of the tests passed on the first try. That made me run
+  the mutations before trusting it.
+
+## 2026-12-14
+
+Added `scripts/deflate.js` - a DEFLATE compressor with zlib and gzip wrappers,
+to go with the decoder in `inflate.js`. Node's `zlib` decodes everything it
+writes.
+
+Things I want to remember:
+
+- A mutation that widened the 32 KB window by one byte passed the whole suite,
+  even though there was a window-edge test. The filler between the two copies
+  was noise, so the block came out stored and the illegal distance was thrown
+  away. Zeros as filler fixed the test.
+- Package-merge is short once you see it: pair up the cheapest items, merge the
+  pairs back in with the leaves, repeat, and count how often each symbol shows
+  up in the cheapest 2n-2.
+- Choosing stored, fixed or dynamic per block by actual bit cost is simple and
+  means I never have to guess whether data is compressible.
+
+## 2026-12-08
+
+Added `scripts/hashfn.js` - MD5, SHA-1, SHA-384 and SHA-512 from the specs, with
+HMAC and PBKDF2 on top. Node's `crypto` is the reference for everything.
+
+Things I want to remember:
+
+- I did not paste any round constants. MD5's table is `floor(abs(sin(i+1)) * 2^32)`
+  and the SHA-2 ones are the fractional bits of square and cube roots of primes,
+  which I get from an exact integer root on BigInt. If the constants were wrong,
+  every digest would be wrong, and the all-lengths test would have said so.
+- The padding is the only fiddly part: `0x80`, zeros, then the bit length, with
+  MD5 little-endian and the rest big-endian. Testing every message length from
+  0 to 300 hits every case, including the one where the length field no longer
+  fits in the last block.
+- One test failed on the first run, and it was my test, not the code: I had typed
+  the SHA-512 digest of the quick-brown-fox sentence from memory and got it
+  wrong. Node and my code agreed with each other and with the value in the
+  FIPS-style references, so I fixed the constant. Vectors from memory are worth
+  checking against a second implementation before trusting them.
+- Speed is what you would expect: MD5 about 18 MB/s, SHA-512 about 0.2 MB/s,
+  because 64-bit words mean BigInt in JavaScript. Fine for learning.
+- Mutation checks: one changed rotation amount in SHA-512 fails 8 tests, a broken
+  block flush fails 11.
+
+## 2026-12-07
+
+Added `scripts/ipv6.js` - IPv6 parsing, RFC 5952 formatting and prefix
+arithmetic on `BigInt`. Node gave me two references to test against:
+`net.isIPv6` for what is valid and the URL parser's serialiser for the
+canonical form.
+
+Things I want to remember:
+
+- The validity fuzz (40,000 strings glued together from `::`, hex groups, dotted
+  quads, zones and junk) found a real bug in about a second: I accepted
+  `1.2.3.4::`. My side-parser allowed a dotted tail at the end of either half
+  of a `::` address, but it can only close the whole address. The hand-written
+  bad-input list had `1.2.3.4::` in it, so I had *thought* of it and still
+  shipped the bug, which says something about how little a list of cases covers.
+- Canonical form: longest run of two or more zero groups, first on a tie, never
+  a single zero group. The URL serialiser agrees on 5,000 random addresses, so
+  that is the rule. Printing `::ffff:1.2.3.4` with dots is not canonical; it is
+  an opt-in `"mixed"` style.
+- Random 16-bit groups almost never contain zeros, so the generator mixes dense
+  groups, zeros, tiny values and `ffff`. Otherwise the interesting compression
+  cases never come up.
+- Making the longest-run search pick the *last* of equal runs (`>=` for `>`)
+  breaks two tests. Worth knowing that the tie rule is actually checked.
+- A frozen object does not throw on assignment in sloppy mode, which is what
+  Node's test files are. My first test expected a `TypeError`; it now checks the
+  value did not change.
+- `/32` into `/64` is four billion subnets, so `subnets()` has a limit and throws
+  instead of building a list until memory runs out.
+
+## 2026-12-06
+
+Added `scripts/inflate.js` - a DEFLATE decoder with zlib and gzip wrappers,
+checked against Node's own `zlib` at every level and strategy. It was worth
+doing just to see how little a Huffman block actually transmits.
+
+Things I want to remember:
+
+- A block only sends code *lengths*. Codes of the same length are numbered in
+  symbol order and shorter codes come first, so a table is rebuilt from a count
+  per length. That one fact is most of the format.
+- The dynamic block header is compressed with its own Huffman table (symbols
+  16, 17, 18 are run lengths). Easy to get wrong: "repeat the previous length"
+  with nothing before it, and repeats that run past the declared total.
+- Matches can overlap their own output (distance 1, length 258), so the copy
+  has to go byte by byte. A block copy would be quietly wrong.
+- Every truncation of a valid stream must fail, and a flipped bit must either
+  fail or give exactly what `zlib` gives. gzip additionally must never return
+  wrong data, which is what the CRC is for. That test found nothing, which is
+  reassuring but not proof; I corrupted one entry of the distance-base table
+  and seven tests failed.
+- The one failure today was my test: to set the zlib FDICT bit I bumped the
+  check byte in a loop, and the increment carried into the very bit I had just
+  set. Compute the check bits, don't search for them.
+- `maxOutput` matters: 100 MB of zeros gzips to about 100 KB. The limit is
+  shared across gzip members, otherwise concatenating members would bypass it.
+- Writing to a pipe with `fs.writeSync` can write part of the buffer or throw
+  EAGAIN, so the CLI loops. The 2 MB CLI test is there for that.
+- About 6x slower than native zlib (52 ms vs 8 ms on 870 KB). Expected, and not
+  the point.
+
+## 2026-12-04
+
+Added `scripts/jsonparse.js` - a strict JSON parser that reports line, column and
+offset for every error, with optional comments and trailing commas. `JSON.parse`
+is the reference it is tested against.
+
+Things I want to remember:
+
+- Track only an offset while parsing and work out line and column when an error
+  is raised. Good messages then cost nothing on valid input.
+- One sticky regex matches the number, and what follows it decides the message:
+  `01` is "leading zeros", `1.` is "expected a digit after the decimal point".
+  Same trick rejects `0x10` and `1_000` without special cases.
+- The fuzz test mutates valid documents (insert, delete, replace a character)
+  and requires the parser to accept or reject exactly what `JSON.parse` does.
+  It agreed on all 30,000, which was a nice surprise; I expected to find a gap
+  around ` ` or lone surrogates.
+- The only mistake the tests found was mine: I had counted an offset by hand
+  and got 20 instead of 19.
+- A depth limit matters more than it looks. `[` repeated 200,000 times would
+  blow the stack in a recursive parser; now it is a normal error.
+- `obj["__proto__"] = x` changes the prototype, so keys are set with
+  `defineProperty`. The test checks nothing leaks onto `{}`.
+
+## 2026-12-03
+
+Added `scripts/nfaregex.js` - a small regex engine that runs a Thompson NFA, so
+matching is O(text * pattern) and patterns like `(a*)*b` can't blow up. The
+built-in `RegExp` is the reference it is tested against.
+
+Things I want to remember:
+
+- Compile with a "what comes next" continuation: concatenation builds from the
+  back, alternation is a split, `*` is a split that loops, and `{m,n}` is m
+  copies plus n-m nested optional ones. A state cap stops `{1000}` nested in
+  `{1000}` from eating memory.
+- Anchors are checked while following free moves, per position. That is also
+  why `^` in the middle of a pattern can simply never match.
+- The random comparison with `RegExp` found two real bugs the hand-written cases
+  missed. My `\s` was a short list, not JavaScript's set (the all-BMP check
+  caught that). And under ignore-case, `[^a]` accepted `A`: you have to fold
+  case first and negate afterwards.
+- Even then a rule I'd forgotten: JavaScript never folds a non-ASCII character
+  to ASCII, so the Kelvin sign does not match `/k/i`.
+- My first expectations for the pathological patterns were wrong: `(a+)+$`
+  against "aaa...!" is false, because the text ends in `!`. The engine was
+  right and my test was backwards.
+- `find` is leftmost-longest, not leftmost-first like JavaScript, so `a|ab` on
+  "ab" gives 2 here and 1 there. The test compares match positions, and checks
+  the length is never shorter than the built-in's.
+
 ## 2026-12-02
 
 Added `scripts/diff3.js` - a three-way line merge in the style of
