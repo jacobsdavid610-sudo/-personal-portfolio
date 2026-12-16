@@ -2,6 +2,19 @@
 
 Notes on what I actually worked on, in the order I did it. New entries go on top.
 
+## 2026-12-16
+
+Added `scripts/utf8.js` - UTF-8 encoder, streaming decoder and validator, with
+`TextDecoder` as the judge.
+
+Things I want to remember:
+
+- All the awkward rules (overlong, surrogates, the upper limit) come down to
+  narrowing the range allowed for one continuation byte.
+- When a byte breaks a sequence it must be read again. Skipping that eats the
+  next good character, and 3 tests catch it.
+- It is about five times slower than the built-in, which is expected and fine.
+
 ## 2026-12-15
 
 Added `scripts/ziparchive.js` - a ZIP reader and writer on top of my own
