@@ -2,6 +2,22 @@
 
 Notes on what I actually worked on, in the order I did it. New entries go on top.
 
+## 2026-12-17
+
+Added `scripts/base85.js` - Ascii85, RFC 1924 and Z85, checked against Python's
+`base64` module.
+
+Things I want to remember:
+
+- The short last group is the only subtle part: pad the digits with the largest
+  digit when decoding, pad the bytes with zeros when encoding.
+- Many different final groups decode to the same bytes. I made the decoder
+  re-encode and compare, so there is one accepted spelling per byte string.
+  Python is more lenient, so that check is only tested on input Python accepts.
+- A mutation that removed the `z`-in-the-middle check passed, because my example
+  was rejected by a later check anyway. Writing a case that would otherwise
+  decode cleanly fixed it. The Z85 vector I typed from memory was right.
+
 ## 2026-12-16
 
 Added `scripts/utf8.js` - UTF-8 encoder, streaming decoder and validator, with
