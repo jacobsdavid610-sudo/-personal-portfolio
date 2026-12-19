@@ -2,6 +2,27 @@
 
 Notes on what I actually worked on, in the order I did it. New entries go on top.
 
+## 2026-12-19
+
+Added `scripts/tomlparse.js` - a TOML 1.0 parser (no dates or times), with
+Python's `tomllib` as the judge.
+
+Things I want to remember:
+
+- The first run of 40,000 mutated documents found real differences straight
+  away. `tomllib` accepts integers that do not fit in 64 bits, which the spec
+  forbids, and a mutation that cut an emoji in half left a lone surrogate that
+  my parser accepted and Python rejected. The second one was my bug.
+- The rules about reopening tables are easier than they look once you keep two
+  flags (made by a header, sealed by being inline) and apply dotted-key flags
+  only when the section ends.
+- Three of my own tests were wrong, not the parser: a backslash line ending
+  inside a one-line string, an `instanceof Object` on a null-prototype table, and
+  a "bad" document that `tomllib` actually accepts.
+- A mutation that looked like it should fail did not, because the regex
+  alternation had already taken the `0` branch. I replaced it with a mutation that
+  really changes behaviour.
+
 ## 2026-12-17
 
 Added `scripts/base85.js` - Ascii85, RFC 1924 and Z85, checked against Python's
