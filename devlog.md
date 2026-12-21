@@ -2,6 +2,23 @@
 
 Notes on what I actually worked on, in the order I did it. New entries go on top.
 
+## 2026-12-21
+
+Added `scripts/sha3.js` - SHA-3 and SHAKE from the Keccak sponge, checked against
+`node:crypto`.
+
+Things I want to remember:
+
+- Generating the rotation offsets and round constants from their definitions is
+  less typing than the tables, and a mistake shows up in every digest.
+- `x >>> 32` does nothing in JavaScript, so rotating a lane by zero needs its own
+  branch. Removing that branch fails the tests.
+- When only one byte is free in a block, the domain suffix and the final pad bit
+  share it. XOR handles that without a special case.
+- The one mutation that survived (`n >= 32` to `n > 32`) is harmless because no
+  rotation is exactly 32.
+- It is about 50 times slower than the built-in. Fine for learning, not for use.
+
 ## 2026-12-19
 
 Added `scripts/tomlparse.js` - a TOML 1.0 parser (no dates or times), with
