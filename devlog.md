@@ -2,6 +2,93 @@
 
 Notes on what I actually worked on, in the order I did it. New entries go on top.
 
+## 2026-12-22
+
+Added `scripts/bunzip2.js` - a bzip2 decompressor, checked against Python's `bz2`.
+
+Things I want to remember:
+
+- Undoing the Burrows-Wheeler sort is just a counting pass and following a list.
+  The fiddly parts are the bit-level headers: how the selectors and code lengths
+  are written.
+- I made 3000 streams with Python and damaged half of them. The first run
+  disagreed once: a flipped bit turned a block into an old "randomised" one,
+  which Python decodes. I could not reproduce its 512 number table from memory,
+  so it is refused with a clear message instead of guessed.
+- A CRC hides missing checks. Mutations that remove a header check still passed,
+  because the checksum failed later. A test that edits one header field at a time
+  and expects the right message fixed it.
+- Three survivors are harmless and two only change the message. Written down in
+  the doc.
+- 6.7 MB decodes in about 0.46 s, around half the speed of the C library.
+
+## 2026-12-21
+
+Added `scripts/sha3.js` - SHA-3 and SHAKE from the Keccak sponge, checked against
+`node:crypto`.
+
+Things I want to remember:
+
+- Generating the rotation offsets and round constants from their definitions is
+  less typing than the tables, and a mistake shows up in every digest.
+- `x >>> 32` does nothing in JavaScript, so rotating a lane by zero needs its own
+  branch. Removing that branch fails the tests.
+- When only one byte is free in a block, the domain suffix and the final pad bit
+  share it. XOR handles that without a special case.
+- The one mutation that survived (`n >= 32` to `n > 32`) is harmless because no
+  rotation is exactly 32.
+- It is about 50 times slower than the built-in. Fine for learning, not for use.
+
+## 2026-12-19
+
+Added `scripts/tomlparse.js` - a TOML 1.0 parser (no dates or times), with
+Python's `tomllib` as the judge.
+
+Things I want to remember:
+
+- The first run of 40,000 mutated documents found real differences straight
+  away. `tomllib` accepts integers that do not fit in 64 bits, which the spec
+  forbids, and a mutation that cut an emoji in half left a lone surrogate that
+  my parser accepted and Python rejected. The second one was my bug.
+- The rules about reopening tables are easier than they look once you keep two
+  flags (made by a header, sealed by being inline) and apply dotted-key flags
+  only when the section ends.
+- Three of my own tests were wrong, not the parser: a backslash line ending
+  inside a one-line string, an `instanceof Object` on a null-prototype table, and
+  a "bad" document that `tomllib` actually accepts.
+- A mutation that looked like it should fail did not, because the regex
+  alternation had already taken the `0` branch. I replaced it with a mutation that
+  really changes behaviour.
+
+## 2026-12-17
+
+Added `scripts/base85.js` - Ascii85, RFC 1924 and Z85, checked against Python's
+`base64` module.
+
+Things I want to remember:
+
+- The short last group is the only subtle part: pad the digits with the largest
+  digit when decoding, pad the bytes with zeros when encoding.
+- Many different final groups decode to the same bytes. I made the decoder
+  re-encode and compare, so there is one accepted spelling per byte string.
+  Python is more lenient, so that check is only tested on input Python accepts.
+- A mutation that removed the `z`-in-the-middle check passed, because my example
+  was rejected by a later check anyway. Writing a case that would otherwise
+  decode cleanly fixed it. The Z85 vector I typed from memory was right.
+
+## 2026-12-16
+
+Added `scripts/utf8.js` - UTF-8 encoder, streaming decoder and validator, with
+`TextDecoder` as the judge.
+
+Things I want to remember:
+
+- All the awkward rules (overlong, surrogates, the upper limit) come down to
+  narrowing the range allowed for one continuation byte.
+- When a byte breaks a sequence it must be read again. Skipping that eats the
+  next good character, and 3 tests catch it.
+- It is about five times slower than the built-in, which is expected and fine.
+
 ## 2026-12-15
 
 Added `scripts/ziparchive.js` - a ZIP reader and writer on top of my own
