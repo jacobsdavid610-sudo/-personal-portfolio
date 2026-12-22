@@ -2,6 +2,26 @@
 
 Notes on what I actually worked on, in the order I did it. New entries go on top.
 
+## 2026-12-22
+
+Added `scripts/bunzip2.js` - a bzip2 decompressor, checked against Python's `bz2`.
+
+Things I want to remember:
+
+- Undoing the Burrows-Wheeler sort is just a counting pass and following a list.
+  The fiddly parts are the bit-level headers: how the selectors and code lengths
+  are written.
+- I made 3000 streams with Python and damaged half of them. The first run
+  disagreed once: a flipped bit turned a block into an old "randomised" one,
+  which Python decodes. I could not reproduce its 512 number table from memory,
+  so it is refused with a clear message instead of guessed.
+- A CRC hides missing checks. Mutations that remove a header check still passed,
+  because the checksum failed later. A test that edits one header field at a time
+  and expects the right message fixed it.
+- Three survivors are harmless and two only change the message. Written down in
+  the doc.
+- 6.7 MB decodes in about 0.46 s, around half the speed of the C library.
+
 ## 2026-12-21
 
 Added `scripts/sha3.js` - SHA-3 and SHAKE from the Keccak sponge, checked against
