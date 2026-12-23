@@ -2,6 +2,24 @@
 
 Notes on what I actually worked on, in the order I did it. New entries go on top.
 
+## 2026-12-23
+
+Added `scripts/ed25519.js` - Ed25519 signatures on BigInt, with signing checked
+against `node:crypto`.
+
+Things I want to remember:
+
+- Ed25519 signatures are deterministic, so "same bytes as Node" is a complete
+  test of signing, not just "Node can verify it".
+- Node accepts public keys that RFC 8032 says to refuse: a `y` that is not below
+  the prime, and `x = 0` with the sign bit set. I wrote that down and made the
+  test say which side I follow, instead of bending the code to match.
+- My first identity-point test assumed both sides agree. They do not, so the test
+  now separates the encodings the RFC forbids from the ones both accept.
+- Mutations showed three things nothing could catch; all three cannot change an
+  answer, and the doc says why.
+- It is about 10 ms per operation. Not for real use.
+
 ## 2026-12-22
 
 Added `scripts/bunzip2.js` - a bzip2 decompressor, checked against Python's `bz2`.
