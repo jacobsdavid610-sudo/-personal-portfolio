@@ -2,6 +2,22 @@
 
 Notes on what I actually worked on, in the order I did it. New entries go on top.
 
+## 2026-12-26
+
+Added `scripts/chacha20poly1305.js` - ChaCha20, Poly1305 and the RFC 8439 AEAD,
+compared byte for byte with `node:crypto`.
+
+Things I want to remember:
+
+- Node has no standalone Poly1305, so the only outside check on the tag is the
+  whole AEAD. I added a second way of evaluating the polynomial (a sum of powers
+  of r instead of repeated multiply and reduce) to check it on its own.
+- Flipping every single bit of the sealed message, the AAD, the key and the nonce,
+  one at a time, is a cheap test and covers all the places the tag has to depend on.
+- The layout of the data the tag covers (padding to 16, then the two lengths) is
+  where it is easiest to be wrong. Every mutation of it was caught.
+- One mutation survived, and it was a mistake in my mutation: it changed nothing.
+
 ## 2026-12-23
 
 Added `scripts/ed25519.js` - Ed25519 signatures on BigInt, with signing checked
