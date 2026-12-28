@@ -2,6 +2,21 @@
 
 Notes on what I actually worked on, in the order I did it. New entries go on top.
 
+## 2026-12-28
+
+Added `scripts/aesgcm.js` - AES-128/192/256, CTR and AES-GCM, compared byte for
+byte with `node:crypto`.
+
+Things I want to remember:
+
+- The S-box is computed (field inverse, then the affine map) so there is no table
+  to mistype. Four known values and "all 256 distinct" were enough to trust it.
+- GCM with a nonce that is not 12 bytes hashes the nonce through GHASH to get the
+  first counter block. Easy to skip, so the tests use seven nonce lengths.
+- Flipping every single bit of message, tag, AAD, key and nonce is rejected.
+- 23 of 25 mutants caught. The two survivors cannot change an answer for real
+  key sizes, or need 64 KiB of data under a lucky counter.
+
 ## 2026-12-26
 
 Added `scripts/chacha20poly1305.js` - ChaCha20, Poly1305 and the RFC 8439 AEAD,
