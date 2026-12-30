@@ -2,6 +2,21 @@
 
 Notes on what I actually worked on, in the order I did it. New entries go on top.
 
+## 2026-12-30
+
+Added `scripts/x25519.js` - X25519 key agreement on BigInt, compared with
+`node:crypto`.
+
+Things I want to remember:
+
+- The whole exchange is one ladder over the x coordinate. There is no point
+  addition and no square root anywhere.
+- Because clamping clears the low three bits, the final conditional swap never
+  fires. It stays, since it is part of the algorithm.
+- About half of random 32-byte strings are not on the curve, and Node accepts
+  them all the same. Comparing on random points covers the twist for free.
+- The mutation run found a missing test for wrong argument counts. Added.
+
 ## 2026-12-28
 
 Added `scripts/aesgcm.js` - AES-128/192/256, CTR and AES-GCM, compared byte for
