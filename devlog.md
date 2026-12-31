@@ -2,6 +2,20 @@
 
 Notes on what I actually worked on, in the order I did it. New entries go on top.
 
+## 2026-12-31
+
+Added `scripts/p256.js` - ECDSA on P-256 with RFC 6979 nonces, checked against
+`node:crypto`.
+
+Things I want to remember:
+
+- All the tests passed first time and the mutation run still caught only half.
+  Passing against Node says little about what should be refused.
+- A public key with `x + p` in place of `x` is only testable with a point whose
+  `x` is tiny, so the test goes and finds one.
+- With the private key in hand you can choose `r` so that verification lands on
+  the point at infinity. Without that test a `null` would have thrown.
+
 ## 2026-12-30
 
 Added `scripts/x25519.js` - X25519 key agreement on BigInt, compared with
